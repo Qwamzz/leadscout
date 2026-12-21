@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeadScout — find company contacts</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --line: #e4e7ec; --text: #1d2330; --muted: #667085;
+    --brand: #4f46e5; --brand-soft: #eef0ff; --ok: #12805c; --ok-soft: #e7f6ef; --warn: #b54708; --warn-soft: #fef3e6;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); background: var(--bg); display: flex; min-height: 100vh; }
+  aside { width: 220px; background: #111827; color: #cbd5e1; padding: 20px 12px; flex-shrink: 0; }
+  .logo { color: #fff; font-weight: 700; font-size: 18px; padding: 0 10px 22px; display: flex; gap: 8px; align-items: center; }
+  .logo span { background: var(--brand); width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; }
+  nav button { all: unset; display: flex; justify-content: space-between; width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; }
+  nav button:hover { background: #1f2937; }
+  nav button.active { background: #312e81; color: #fff; }
+  .count { background: #374151; border-radius: 99px; padding: 0 8px; font-size: 12px; }
+  main { flex: 1; min-width: 0; padding: 28px 36px; max-width: 1200px; }
+  .card { overflow-x: auto; }
+  @media (max-width: 760px) { body { flex-direction: column; } aside { width: auto; padding: 12px; } .logo { padding-bottom: 10px; } nav { display: flex; flex-wrap: wrap; gap: 4px; } nav button { width: auto; } main { padding: 18px; } }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input, textarea, select { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; background: #fff; color: inherit; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+  .grow { flex: 1; min-width: 200px; }
+  .btn { font: inherit; border: 1px solid var(--line); background: #fff; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 500; }
+  .btn:hover { background: #f2f4f7; }
+  .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.sm { padding: 4px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 500; }
+  .tag.personal { background: var(--brand-soft); color: var(--brand); }
+  .tag.generic { background: #f2f4f7; color: var(--muted); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .company { display: flex; gap: 14px; align-items: flex-start; }
+  .avatar { width: 48px; height: 48px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 700; font-size: 20px; flex-shrink: 0; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: contain; }
+  .stats { display: flex; gap: 22px; margin-top: 12px; flex-wrap: wrap; }
+  .stats b { display: block; font-size: 18px; }
+  .progress { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 12px; }
+  .progress div { height: 100%; background: var(--brand); width: 0; transition: width .3s; }
+  .hidden { display: none !important; }
+  .empty { text-align: center; color: var(--muted); padding: 30px; }
+  .section-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .section-title h3 { margin: 0; font-size: 15px; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: #111827; color: #fff; padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .note { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
+  .bulk-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  td input.inline { border: 0; padding: 4px; width: 100%; min-width: 110px; background: transparent; }
+  td input.inline:focus { background: #fff; outline: 1px solid var(--line); }
+  .copy { cursor: pointer; }
+  .linkish { border: 0; background: none; color: var(--brand); padding: 2px 4px; }
+  .why { font-size: 12px; color: var(--muted); margin-top: 6px; max-width: 360px; }
+  .why ul { margin: 0 0 4px; padding-left: 16px; }
+  .server { margin-top: 24px; padding: 10px 12px; font-size: 12px; color: #94a3b8; border-top: 1px solid #1f2937; }
+  .server .linkish { color: #a5b4fc; font-size: 12px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+  .dot.on { background: #22c55e; } .dot.off { background: #ef4444; }
+  .tag.bad { background: #fdecec; color: #b42318; }
+  .vbadge { cursor: help; white-space: nowrap; }
+  .best td { background: #f3fbf7; }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid var(--line); border-top-color: var(--brand); border-radius:50%; animation: sp .7s linear infinite; vertical-align: -2px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="logo"><span>◎</span> LeadScout</div>
+  <nav>
+    <button data-view="prospect" class="active">Prospect</button>
+    <button data-view="bulk">Bulk scan</button>
+    <button data-view="finder">Email finder</button>
+    <button data-view="verify">Verify emails</button>
+    <button data-view="leads">Saved leads <span class="count" id="leadCount">0</span></button>
+  </nav>
+  <div class="server" id="serverBox"><span class="dot" id="serverDot"></span> <span id="serverText">Connecting…</span>
+    <button class="linkish small" onclick="setServer()">change</button></div>
+</aside>
+
+<main>
+  <!-- PROSPECT -->
+  <section id="view-prospect">
+    <h1>Prospect a company</h1>
+    <p class="sub">Enter a company website. LeadScout reads its public pages (home, contact, about, team…) and pulls out the emails and phone numbers the company publishes.</p>
+    <div class="card">
+      <form class="row" id="scanForm">
+        <input class="grow" id="domainInput" placeholder="e.g. stripe.com" autocomplete="off">
+        <button class="btn primary" id="scanBtn">Find contacts</button>
+      </form>
+      <div class="progress hidden" id="scanProgress"><div></div></div>
+      <div class="small muted" id="scanStatus" style="margin-top:8px"></div>
+    </div>
+    <div id="offlineNote"></div>
+    <div id="scanResult"></div>
+  </section>
+
+  <!-- BULK -->
+  <section id="view-bulk" class="hidden">
+    <h1>Bulk scan</h1>
+    <p class="sub">Paste up to 25 domains, one per line. Each site is scanned in turn and every contact found is saved to your leads.</p>
+    <div class="card">
+      <textarea id="bulkInput" rows="7" style="width:100%" placeholder="acme.com&#10;globex.com&#10;initech.io"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="bulkBtn">Scan all &amp; save</button>
+        <span class="small muted" id="bulkStatus"></span>
+      </div>
+    </div>
+    <div class="card hidden" id="bulkLog"></div>
+  </section>
+
+  <!-- FINDER -->
+  <section id="view-finder" class="hidden">
+    <h1>Email finder</h1>
+    <p class="sub">Know a person's name and company? LeadScout builds the likely addresses and verifies each one to find the real mailbox. If you've scanned the domain first, it uses the format it learned there.</p>
+    <div class="smtp-note"></div>
+    <div class="card">
+      <form class="row" id="finderForm">
+        <input id="fFirst" placeholder="First name" required>
+        <input id="fLast" placeholder="Last name">
+        <input id="fDomain" class="grow" placeholder="Company domain" required>
+        <input id="fTitle" placeholder="Job title (optional)">
+        <button class="btn primary">Find email</button>
+      </form>
+    </div>
+    <div id="finderResult"></div>
+  </section>
+
+  <!-- VERIFY -->
+  <section id="view-verify" class="hidden">
+    <h1>Verify emails</h1>
+    <p class="sub">Paste up to 50 addresses. Each is checked for valid format, throwaway providers, a working mail server, and, where the network allows, asked directly to the mail server whether the mailbox exists. No email is sent.</p>
+    <div class="smtp-note"></div>
+    <div class="card">
+      <textarea id="verifyInput" rows="6" style="width:100%" placeholder="jane.doe@acme.com&#10;sales@globex.com"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="verifyBtn">Verify</button>
+        <span class="small muted" id="verifyStatus"></span>
+      </div>
+    </div>
+    <div id="verifyResult"></div>
+  </section>
+
+  <!-- LEADS -->
+  <section id="view-leads" class="hidden">
+    <div class="row" style="justify-content:space-between; margin-bottom:16px">
+      <div><h1>Saved leads</h1><p class="sub" style="margin:0">Edit names and titles inline, track status, and export to CSV for your CRM. Leads are stored privately in this browser.</p></div>
+      <div class="row">
+        <input id="leadSearch" placeholder="Search leads…">
+        <select id="leadFilter"><option value="">All statuses</option><option>New</option><option>Contacted</option><option>Replied</option><option>Qualified</option><option>Not interested</option></select>
+        <button class="btn" id="verifyLeadsBtn">Verify emails</button>
+        <button class="btn" onclick="exportCsv()">Export CSV</button>
+      </div>
+    </div>
+    <div class="card" style="padding:6px 8px; overflow-x:auto"><table id="leadsTable"></table></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
+const copy = (text) => navigator.clipboard.writeText(text).then(() => toast('Copied ' + text));
+const pathOf = (u) => { try { const x = new URL(u); return x.pathname === '/' ? x.hostname : x.pathname; } catch { return u; } };
+
+// ---- API server ----
+// The page can be served by the API itself (same origin) or from a static host such as GitHub Pages,
+// in which case config.js (or the "change" link) points it at the API server.
+let API = (localStorage.getItem('leadscout.api') ?? window.LEADSCOUT_API ?? '').trim().replace(/\/$/, '');
+const api = (p) => API + p;
+async function post(p, body) {
+  const r = await fetch(api(p), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Server error (${r.status})`);
+  return data;
+}
+function setServer() {
+  const v = prompt('LeadScout API server URL (leave empty if this page is served by the API itself):', API);
+  if (v === null) return;
+  API = v.trim().replace(/\/$/, '');
+  localStorage.setItem('leadscout.api', API);
+  checkServer();
+}
+async function checkServer() {
+  const dot = $('#serverDot'), text = $('#serverText');
+  dot.className = 'dot'; text.textContent = 'Connecting…';
+  const slow = setTimeout(() => { text.textContent = 'Waking up the server (free servers sleep; up to a minute)…'; }, 4000);
+  try {
+    const { smtp } = await fetch(api('/api/verify/status'), { signal: AbortSignal.timeout(60000) }).then((r) => { if (!r.ok) throw 0; return r.json(); });
+    clearTimeout(slow);
+    dot.className = 'dot on'; text.textContent = 'Server connected';
+    $('#offlineNote').innerHTML = '';
+    document.querySelectorAll('.smtp-note').forEach((n) => n.innerHTML = smtp ? '' : '<div class="note" style="margin-bottom:16px"><b>Mailbox checks are limited on this server.</b> Outbound port 25 is blocked (common on home internet and most cloud hosts), so LeadScout can confirm the format and that the domain receives mail, but not that the exact mailbox exists.</div>');
+  } catch {
+    clearTimeout(slow);
+    dot.className = 'dot off'; text.textContent = 'Server offline';
+    $('#offlineNote').innerHTML = `<div class="note" style="margin-bottom:16px"><b>The LeadScout API server isn't reachable${API ? ` at ${esc(API)}` : ''}.</b> Scanning and verification run on a small server (a static page can't read other websites). If it's on a free plan it may be waking up — wait a minute and reload. Otherwise deploy it (see the project README) and set its address with <a href="#" onclick="setServer();return false">change server</a>.</div>`;
+  }
+}
+
+// ---- verification ----
+const verified = {}; // email -> result
+const VLABEL = { valid: 'Valid', risky: 'Catch-all', invalid: 'Invalid', unknown: 'Unconfirmed' };
+const VCLASS = { valid: 'ok', risky: 'warn', invalid: 'bad', unknown: 'generic' };
+function vbadge(v) {
+  if (!v) return '<span class="muted small">—</span>';
+  return `<span class="tag vbadge ${VCLASS[v.status]}" title="${esc(v.reason)}">${VLABEL[v.status]} · ${v.score}</span>`;
+}
+async function verify(emails) {
+  const res = await post('/api/verify', { emails });
+  if (!Array.isArray(res)) throw new Error(res.error || 'Verification failed');
+  res.forEach((r) => verified[r.email] = r);
+  // keep saved leads in step
+  const byEmail = Object.fromEntries(res.map((r) => [r.email, r]));
+  let touched = false;
+  for (const l of leads) if (byEmail[l.email]) { l.verification = slimV(byEmail[l.email]); touched = true; }
+  if (touched) storeLeads();
+  return res;
+}
+// ---- navigation ----
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => show(b.dataset.view));
+function show(view) {
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('hidden', s.id !== 'view-' + view));
+  if (view === 'leads') renderLeads();
+}
+
+// ---- leads (stored in this browser only) ----
+const LEADS_KEY = 'leadscout.leads.v1';
+let leads = [];
+try { leads = JSON.parse(localStorage.getItem(LEADS_KEY) || '[]'); } catch { leads = []; }
+const slimV = (v) => v && { status: v.status, score: v.score, reason: v.reason, checkedAt: v.checkedAt };
+function storeLeads() { localStorage.setItem(LEADS_KEY, JSON.stringify(leads)); $('#leadCount').textContent = leads.length; }
+async function refreshLeads() { $('#leadCount').textContent = leads.length; }
+async function saveLeads(items) {
+  let added = 0;
+  for (const it of items) {
+    if (!it.email && !it.phone) continue;
+    if (leads.some((l) => (it.email && l.email === it.email) || (it.phone && !it.email && l.phone === it.phone && l.domain === it.domain))) continue;
+    leads.unshift({
+      id: crypto.randomUUID(), name: it.name || '', title: it.title || '', company: it.company || '', domain: it.domain || '',
+      email: it.email || '', phone: it.phone || '', type: it.type || '', source: it.source || '',
+      verification: slimV(it.verification) || null, confidence: it.confidence || '', score: Number.isFinite(it.score) ? it.score : null,
+      evidence: Array.isArray(it.evidence) ? it.evidence.slice(0, 10) : [], status: 'New', notes: '', createdAt: new Date().toISOString(),
+    });
+    added++;
+  }
+  storeLeads();
+  return { added, total: leads.length };
+}
+function exportCsv() {
+  const cols = ['name', 'title', 'company', 'domain', 'email', 'email_status', 'email_score', 'phone', 'type', 'confidence', 'score', 'evidence', 'status', 'notes', 'source', 'createdAt'];
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const val = (l, c) => c === 'email_status' ? l.verification?.status : c === 'email_score' ? l.verification?.score : c === 'evidence' ? (l.evidence || []).join('; ') : l[c];
+  const csv = [cols.join(','), ...leads.map((l) => cols.map((c) => cell(val(l, c))).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+  a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ---- scanning ----
+function scan(domain, onProgress) {
+  return new Promise((resolve, reject) => {
+    const es = new EventSource(api('/api/scan?domain=' + encodeURIComponent(domain)));
+    es.addEventListener('progress', (e) => onProgress?.(JSON.parse(e.data)));
+    es.addEventListener('result', (e) => { es.close(); resolve(JSON.parse(e.data)); });
+    es.addEventListener('error', (e) => { es.close(); if (!e.data) checkServer(); reject(new Error(e.data ? JSON.parse(e.data).message : 'Scan failed — the website or the LeadScout server could not be reached.')); });
+  });
+}
+
+let current = null;
+$('#scanForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const domain = $('#domainInput').value.trim();
+  if (!domain) return;
+  const btn = $('#scanBtn'), bar = $('#scanProgress'), status = $('#scanStatus');
+  btn.disabled = true; bar.classList.remove('hidden'); bar.firstElementChild.style.width = '5%';
+  $('#scanResult').innerHTML = '';
+  status.textContent = 'Checking robots.txt…';
+  try {
+    current = await scan(domain, (p) => {
+      bar.firstElementChild.style.width = Math.min(95, 8 + p.done * 8) + '%';
+      status.textContent = p.verifying ? p.page : `Reading ${pathOf(p.page)} (${p.done + 1}/12)`;
+    });
+    bar.firstElementChild.style.width = '100%';
+    status.textContent = current.cached ? 'Showing a scan from the last 30 minutes.' : `Scanned ${current.pagesScanned.length} pages in ${(current.tookMs / 1000).toFixed(1)}s` + (current.skippedByRobots ? ` · ${current.skippedByRobots} skipped per robots.txt` : '');
+    renderScan(current);
+  } catch (e) {
+    status.textContent = e.message;
+  } finally {
+    btn.disabled = false; setTimeout(() => bar.classList.add('hidden'), 600);
+  }
+};
+
+let showLow = false;
+const CONF_CLASS = { high: 'ok', medium: 'personal', low: 'generic' };
+const LINE_TYPE = { MOBILE: 'Mobile', FIXED_LINE: 'Landline', FIXED_LINE_OR_MOBILE: 'Landline/mobile', TOLL_FREE: 'Toll-free', VOIP: 'VoIP', PREMIUM_RATE: 'Premium rate', SHARED_COST: 'Shared cost', UAN: 'Business number', PERSONAL_NUMBER: 'Personal number' };
+const flag = (cc) => cc ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';
+function confCell(item, key) {
+  return `<span class="tag ${CONF_CLASS[item.confidence]}">${item.confidence} · ${item.score}</span>
+    <button class="btn sm linkish" onclick="toggleWhy('${key}')">why?</button>
+    <div class="why hidden" id="why-${key}"><ul>${item.evidence.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div>Seen on: ${item.sources.slice(0, 4).map((s) => `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(pathOf(s))}</a>`).join(', ')}${item.sources.length > 4 ? ` +${item.sources.length - 4} more` : ''}</div></div>`;
+}
+function toggleWhy(k) { document.getElementById('why-' + k).classList.toggle('hidden'); }
+function toggleLow() { showLow = !showLow; renderScan(current); }
+
+function renderScan(r) {
+  const c = r.company;
+  const initial = (c.name || r.domain)[0].toUpperCase();
+  const mxTag = r.mx.acceptsMail ? `<span class="tag ok">Receives email · ${esc(r.mx.provider)}</span>` : `<span class="tag bad">No mail server found</span>`;
+  const socials = r.socials.map((s) => { let h = s; try { const u = new URL(s); const site = u.hostname.replace(/^(www|[a-z]{2})\./, '').split('.')[0]; const handle = u.pathname.split('/').filter(Boolean).pop() || ''; h = handle ? site + ': ' + decodeURIComponent(handle).replace(/^@/, '') : site; } catch {} return `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(h)}</a>`; }).join(' · ');
+  const pattern = r.emailPattern ? `<div class="small" style="margin-top:8px">Email format: <b>${esc(r.emailPattern.pattern)}@${esc(r.domain)}</b> <span class="muted">(${r.emailPattern.basis === 'matched to named people' ? `confirmed by ${r.emailPattern.evidence} named ${r.emailPattern.evidence > 1 ? 'people' : 'person'}` : `from ${r.emailPattern.evidence} addresses`})</span></div>` : '';
+  const a = c.address;
+  const addr = a ? (a.full || [a.street, a.city, a.region, a.postalCode, a.country].filter(Boolean).join(', ')) : '';
+
+  r.emails.forEach((e) => { if (e.verification && !verified[e.email]) verified[e.email] = { email: e.email, ...e.verification }; });
+  const emails = r.emails.map((e, i) => ({ ...e, i })).filter((e) => showLow || e.confidence !== 'low');
+  const phones = r.phones.map((p, i) => ({ ...p, i })).filter((p) => showLow || p.confidence !== 'low');
+  const hiddenE = r.emails.length - emails.length, hiddenP = r.phones.length - phones.length;
+  const lowToggle = (n) => n || showLow ? `<button class="btn sm" onclick="toggleLow()">${showLow ? 'Hide low-confidence' : `Show ${n} low-confidence`}</button>` : '';
+
+  const emailRows = emails.map((e) => `
+    <tr>
+      <td><span class="copy" title="Copy" onclick="copy('${esc(e.email)}')">${esc(e.email)}</span>
+        ${e.name ? `<div class="small"><b>${esc(e.name)}</b>${e.title ? ` · <span class="muted">${esc(e.title)}</span>` : ''}</div>` : ''}</td>
+      <td><span class="tag ${e.type}">${e.type}</span>${e.onDomain ? '' : ' <span class="tag warn">other domain</span>'}</td>
+      <td>${confCell(e, 'e' + e.i)}</td>
+      <td class="vcell" data-email="${esc(e.email)}">${verified[e.email] ? vbadge(verified[e.email]) : `<button class="btn sm" onclick="verifyScan(['${esc(e.email)}'])">Verify</button>`}</td>
+      <td style="text-align:right"><button class="btn sm" onclick="saveOne('email', ${e.i})">Save</button></td>
+    </tr>`).join('');
+  const phoneRows = phones.map((p) => `
+    <tr>
+      <td><span class="copy" onclick="copy('${esc(p.e164)}')" title="Copy ${esc(p.e164)}">${esc(p.phone)}</span>${p.label ? ` <span class="tag generic">${esc(p.label)}</span>` : ''}</td>
+      <td class="small">${flag(p.country)} ${esc(p.country || '')} · ${esc(LINE_TYPE[p.lineType] || 'Unknown type')}</td>
+      <td>${confCell(p, 'p' + p.i)}</td>
+      <td style="text-align:right"><button class="btn sm" onclick="saveOne('phone', ${p.i})">Save</button></td>
+    </tr>`).join('');
+  const peopleRows = (r.people || []).map((p) => `
+    <tr><td><b>${esc(p.name)}</b></td><td>${esc(p.title || '—')}</td>
+      <td>${p.email ? `<span class="copy" onclick="copy('${esc(p.email)}')">${esc(p.email)}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="small muted">${p.how === 'structured data' ? 'listed in site data' : 'name matches own email'} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${esc(pathOf(p.source))}</a></td>
+      <td style="text-align:right">${p.linkedin ? `<a class="small" href="${esc(p.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>` : ''}</td></tr>`).join('');
+  const goodCount = r.emails.filter((e) => e.confidence !== 'low').length + r.phones.filter((p) => p.confidence !== 'low').length;
+
+  $('#scanResult').innerHTML = `
+    <div class="card">
+      <div class="company">
+        <div class="avatar"><img src="${esc(c.logo || `https://${r.domain}/favicon.ico`)}" onerror="this.replaceWith(document.createTextNode('${esc(initial)}'))" alt=""></div>
+        <div style="flex:1; min-width:0">
+          <div class="row" style="justify-content:space-between">
+            <div><b style="font-size:17px">${esc(c.name || r.domain)}</b> <a class="small" href="https://${esc(r.domain)}" target="_blank" rel="noopener">${esc(r.domain)}</a>
+              ${c.legalName && c.legalName !== c.name ? `<div class="small muted">Legal name: ${esc(c.legalName)}</div>` : ''}</div>
+            <button class="btn primary sm" onclick="saveAll()" ${goodCount ? '' : 'disabled'}>Save ${goodCount} reliable contact${goodCount === 1 ? '' : 's'}</button>
+          </div>
+          ${c.description ? `<div class="muted" style="margin-top:4px">${esc(c.description)}</div>` : ''}
+          ${addr ? `<div class="small" style="margin-top:6px">📍 ${esc(addr)}</div>` : ''}
+          ${c.foundingDate || c.employees ? `<div class="small muted">${c.foundingDate ? `Founded ${esc(c.foundingDate)}` : ''}${c.foundingDate && c.employees ? ' · ' : ''}${c.employees ? `${esc(c.employees)} employees` : ''}</div>` : ''}
+          <div class="row" style="margin-top:8px">${mxTag} ${r.country ? `<span class="tag generic" title="Used to read local phone numbers">${esc(r.country)} · from ${esc(r.countrySource)}</span>` : ''} ${socials ? `<span class="small">${socials}</span>` : ''}</div>
+          ${pattern}
+          <div class="stats"><div><b>${r.emails.filter((e) => e.confidence !== 'low').length}</b><span class="small muted">reliable emails</span></div><div><b>${r.phones.filter((p) => p.confidence !== 'low').length}</b><span class="small muted">reliable phones</span></div><div><b>${(r.people || []).length}</b><span class="small muted">people</span></div><div><b>${r.pagesScanned.length}</b><span class="small muted">pages read</span></div></div>
+        </div>
+      </div>
+    </div>
+    ${(r.people || []).length ? `<div class="card"><div class="section-title"><h3>People</h3></div><table><tr><th>Name</th><th>Title</th><th>Email</th><th>Source</th><th></th></tr>${peopleRows}</table></div>` : ''}
+    <div class="card">
+      <div class="section-title"><h3>Emails</h3><div class="row">${lowToggle(hiddenE)}${emails.length ? '<button class="btn sm" onclick="verifyScan(current.emails.map((e) => e.email))">Re-verify</button>' : ''}</div></div>
+      ${emails.length ? `<table><tr><th>Email</th><th>Type</th><th>Confidence</th><th>Mailbox</th><th></th></tr>${emailRows}</table>` : `<div class="empty">No reliable emails published on the pages we could read${hiddenE ? ` (${hiddenE} low-confidence hidden)` : ''}. Try the Email finder.</div>`}
+    </div>
+    <div class="card">
+      <div class="section-title"><h3>Phone numbers</h3>${lowToggle(hiddenP)}</div>
+      ${phones.length ? `<table><tr><th>Number</th><th>Country · type</th><th>Confidence</th><th></th></tr>${phoneRows}</table>` : `<div class="empty">No reliable phone numbers found${hiddenP ? ` (${hiddenP} low-confidence hidden)` : ''}.</div>`}
+    </div>
+    <div class="row" style="gap:8px">
+      <button class="btn sm" onclick="useInFinder()">Find a specific person's email at ${esc(r.domain)} →</button>
+    </div>`;
+}
+
+const leadFromEmail = (r, e) => ({ company: r.company.name, domain: r.domain, email: e.email, name: e.name || '', title: e.title || '', type: e.type, source: e.source, confidence: e.confidence, score: e.score, evidence: e.evidence, verification: verified[e.email] || e.verification });
+async function verifyScan(emails) {
+  emails.forEach((e) => { const c = document.querySelector(`.vcell[data-email="${CSS.escape(e)}"]`); if (c) c.innerHTML = '<span class="spin"></span>'; });
+  try { await verify(emails); } catch (e) { toast(e.message); }
+  emails.forEach((e) => { const c = document.querySelector(`.vcell[data-email="${CSS.escape(e)}"]`); if (c) c.innerHTML = vbadge(verified[e]); });
+  refreshLeads();
+}
+const leadFromPhone = (r, p) => ({ company: r.company.name, domain: r.domain, phone: p.phone, type: p.label || (LINE_TYPE[p.lineType] || 'phone').toLowerCase(), source: p.source, confidence: p.confidence, score: p.score, evidence: p.evidence });
+const reliable = (r) => [...r.emails.filter((e) => e.confidence !== 'low' && e.verification?.status !== 'invalid').map((e) => leadFromEmail(r, e)), ...r.phones.filter((p) => p.confidence !== 'low').map((p) => leadFromPhone(r, p))];
+async function saveOne(kind, i) {
+  const item = kind === 'email' ? leadFromEmail(current, current.emails[i]) : leadFromPhone(current, current.phones[i]);
+  const r = await saveLeads([item]);
+  toast(r.added ? 'Saved to leads' : 'Already in your leads');
+}
+async function saveAll() {
+  const r = await saveLeads(reliable(current));
+  toast(`Saved ${r.added} new lead${r.added === 1 ? '' : 's'}`);
+}
+function useInFinder() { $('#fDomain').value = current.domain; show('finder'); $('#fFirst').focus(); }
+
+// ---- bulk ----
+$('#bulkBtn').onclick = async () => {
+  const domains = [...new Set($('#bulkInput').value.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean))].slice(0, 25);
+  if (!domains.length) return;
+  const btn = $('#bulkBtn'), log = $('#bulkLog');
+  btn.disabled = true; log.classList.remove('hidden'); log.innerHTML = '';
+  let total = 0;
+  for (const [i, d] of domains.entries()) {
+    $('#bulkStatus').textContent = `Scanning ${i + 1} of ${domains.length}: ${d}`;
+    const line = document.createElement('div'); line.className = 'bulk-item';
+    line.innerHTML = `<span>${esc(d)}</span><span class="muted small">scanning…</span>`;
+    log.appendChild(line);
+    try {
+      const r = await scan(d);
+      const items = reliable(r);
+      const s = items.length ? await saveLeads(items) : { added: 0 };
+      total += s.added;
+      const low = r.emails.length + r.phones.length - items.length;
+      line.lastElementChild.innerHTML = `${items.length} reliable contacts${low ? ` <span class="muted">(${low} low-confidence skipped)</span>` : ''} · <b>${s.added} saved</b>`;
+    } catch (e) {
+      line.lastElementChild.innerHTML = `<span class="tag warn">${esc(e.message)}</span>`;
+    }
+  }
+  $('#bulkStatus').textContent = `Done — ${total} new leads saved. Only medium- and high-confidence contacts are saved.`;
+  btn.disabled = false;
+};
+
+// ---- finder ----
+$('#finderForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const body = { first: $('#fFirst').value, last: $('#fLast').value, domain: $('#fDomain').value };
+  let r;
+  try { r = await post('/api/find-email', body); } catch (e) { return toast(e.message); }
+  const name = `${body.first} ${body.last}`.trim();
+  const draw = (cands, summary) => {
+    const rows = cands.map((c) => `
+      <tr class="${verified[c.email]?.status === 'valid' ? 'best' : ''}">
+        <td><span class="copy" onclick="copy('${esc(c.email)}')">${esc(c.email)}</span></td>
+        <td class="small muted">${esc(c.pattern)}</td>
+        <td><span class="tag ${c.confidence === 'high' ? 'ok' : c.confidence === 'medium' ? 'personal' : 'generic'}">${c.confidence}</span></td>
+        <td>${verified[c.email] ? vbadge(verified[c.email]) : '<span class="spin"></span>'}</td>
+        <td style="text-align:right"><button class="btn sm" data-email="${esc(c.email)}">Save</button></td>
+      </tr>`).join('');
+    $('#finderResult').innerHTML = `
+      <div class="card">
+        <div class="section-title"><h3>Addresses for ${esc(name)} at ${esc(r.domain)}</h3>
+          ${r.mx.acceptsMail ? `<span class="tag ok">Domain receives email · ${esc(r.mx.provider)}</span>` : '<span class="tag bad">No mail server — these won\'t deliver</span>'}</div>
+        <p class="small" style="margin-top:0">${summary}</p>
+        <table><tr><th>Email</th><th>Format</th><th>Likelihood</th><th>Verified</th><th></th></tr>${rows}</table>
+      </div>`;
+    $('#finderResult').querySelectorAll('button[data-email]').forEach((b) => b.onclick = async () => {
+      const v = verified[b.dataset.email];
+      const s = await saveLeads([{ name, title: $('#fTitle').value, domain: r.domain, company: r.domain, email: b.dataset.email, type: v?.status === 'valid' ? 'verified' : 'guessed', source: 'Email finder', verification: v }]);
+      toast(s.added ? 'Saved to leads' : 'Already in your leads');
+    });
+  };
+  let cands = r.candidates;
+  draw(cands, '<span class="muted"><span class="spin"></span> Checking each address with the mail server…</span>');
+  if (!r.mx.acceptsMail) return draw(cands, '<span class="muted">This domain cannot receive email.</span>');
+  try { await verify(cands.map((c) => c.email)); } catch (e) { return draw(cands, esc(e.message)); }
+  const rank = { valid: 0, risky: 1, unknown: 2, invalid: 3 };
+  cands = [...cands].sort((a, b) => rank[verified[a.email].status] - rank[verified[b.email].status]);
+  const valid = cands.filter((c) => verified[c.email].status === 'valid');
+  const statuses = new Set(cands.map((c) => verified[c.email].status));
+  let summary;
+  if (valid.length) summary = `<b>Found it:</b> ${valid.map((c) => esc(c.email)).join(', ')} — the mail server confirmed this mailbox exists.`;
+  else if (statuses.has('risky')) summary = '<b>This domain accepts mail for any address (catch-all)</b>, so no single address can be confirmed. The top-ranked format is your best bet.';
+  else if (statuses.size === 1 && statuses.has('invalid')) summary = 'The mail server rejected every common format. This person may not work here, or uses an unusual address.';
+  else summary = '<span class="muted">The mailboxes could not be checked from this network, so these are ranked guesses. Invalid formats have been ruled out.</span>';
+  draw(cands, summary);
+};
+
+// ---- leads table ----
+const STATUSES = ['New', 'Contacted', 'Replied', 'Qualified', 'Not interested'];
+async function renderLeads() {
+  await refreshLeads();
+  const q = $('#leadSearch').value.toLowerCase(), f = $('#leadFilter').value;
+  const list = leads.filter((l) => (!f || l.status === f) && (!q || JSON.stringify(l).toLowerCase().includes(q)));
+  const t = $('#leadsTable');
+  if (!list.length) { t.innerHTML = `<tr><td class="empty">${leads.length ? 'No leads match.' : 'No leads yet — scan a company to get started.'}</td></tr>`; return; }
+  t.innerHTML = `<tr><th>Name</th><th>Title</th><th>Company</th><th>Email</th><th>Verified</th><th>Phone</th><th>Status</th><th>Notes</th><th></th></tr>` +
+    list.map((l) => `
+      <tr data-id="${l.id}">
+        <td><input class="inline" data-k="name" value="${esc(l.name)}" placeholder="Add name"></td>
+        <td><input class="inline" data-k="title" value="${esc(l.title)}" placeholder="Add title"></td>
+        <td>${esc(l.company || l.domain)}<div class="small muted">${esc(l.domain)}</div></td>
+        <td>${l.email ? `<span class="copy" onclick="copy('${esc(l.email)}')">${esc(l.email)}</span>${l.type === 'guessed' ? ' <span class="tag warn">guess</span>' : ''}` : '<span class="muted">—</span>'}</td>
+        <td>${l.email ? vbadge(l.verification) : ''}</td>
+        <td>${l.phone ? `<span class="copy" onclick="copy('${esc(l.phone)}')">${esc(l.phone)}</span>` : '<span class="muted">—</span>'}</td>
+        <td><select data-k="status">${STATUSES.map((s) => `<option ${s === l.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+        <td><input class="inline" data-k="notes" value="${esc(l.notes)}" placeholder="—"></td>
+        <td><button class="btn sm" data-del>✕</button></td>
+      </tr>`).join('');
+  t.querySelectorAll('[data-k]').forEach((el) => el.onchange = async () => {
+    const lead = leads.find((l) => l.id === el.closest('tr').dataset.id);
+    if (!lead) return;
+    lead[el.dataset.k] = el.value;
+    storeLeads(); toast('Saved');
+  });
+  t.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Delete this lead?')) return;
+    leads = leads.filter((l) => l.id !== b.closest('tr').dataset.id);
+    storeLeads(); renderLeads();
+  });
+}
+$('#leadSearch').oninput = renderLeads;
+$('#verifyLeadsBtn').onclick = async () => {
+  const b = $('#verifyLeadsBtn');
+  const pending = leads.filter((l) => l.email && !l.verification).length;
+  const all = !pending && confirm('All emails are already verified. Check them all again?');
+  if (!pending && !all) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span> Verifying…';
+  try {
+    const todo = [...new Set(leads.filter((l) => l.email && (all || !l.verification)).map((l) => l.email))];
+    for (let i = 0; i < todo.length; i += 50) await verify(todo.slice(i, i + 50));
+    toast(`Verified ${todo.length} email${todo.length === 1 ? '' : 's'}`);
+  } catch (e) { toast(e.message); } finally { b.disabled = false; b.textContent = 'Verify emails'; renderLeads(); }
+};
+
+// ---- verify view ----
+$('#verifyBtn').onclick = async () => {
+  const emails = [...new Set($('#verifyInput').value.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean))].slice(0, 50);
+  if (!emails.length) return;
+  const b = $('#verifyBtn'); b.disabled = true;
+  $('#verifyStatus').innerHTML = `<span class="spin"></span> Checking ${emails.length} address${emails.length === 1 ? '' : 'es'}…`;
+  try {
+    const res = await verify(emails);
+    const count = (st) => res.filter((r) => r.status === st).length;
+    $('#verifyStatus').textContent = `${count('valid')} valid · ${count('risky')} catch-all · ${count('unknown')} unconfirmed · ${count('invalid')} invalid`;
+    $('#verifyResult').innerHTML = `<div class="card"><table><tr><th>Email</th><th>Result</th><th>Why</th><th></th></tr>${res.map((r, i) => `
+      <tr><td><span class="copy" onclick="copy('${esc(r.email)}')">${esc(r.email)}</span></td><td>${vbadge(r)}</td>
+      <td class="small muted">${esc(r.reason)}${r.checks?.role ? ' · shared inbox' : ''}${r.checks?.free ? ' · personal email provider' : ''}</td>
+      <td style="text-align:right">${r.status !== 'invalid' ? `<button class="btn sm" data-i="${i}">Save</button>` : ''}</td></tr>`).join('')}</table></div>`;
+    $('#verifyResult').querySelectorAll('button[data-i]').forEach((btn) => btn.onclick = async () => {
+      const r = res[+btn.dataset.i], d = r.email.split('@')[1];
+      const s = await saveLeads([{ domain: d, company: d, email: r.email, type: r.checks?.role ? 'generic' : 'personal', source: 'Verify list', verification: r }]);
+      toast(s.added ? 'Saved to leads' : 'Already in your leads');
+    });
+  } catch (e) { $('#verifyStatus').textContent = e.message; }
+  b.disabled = false;
+};
+$('#leadFilter').onchange = renderLeads;
+
+refreshLeads();
+checkServer();
+</script>
+</body>
+</html>
